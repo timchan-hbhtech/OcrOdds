@@ -26,7 +26,6 @@ import com.example.ocrodds.imgp.eraseCircle
 import com.example.ocrodds.imgp.maskBitmapExceptRect
 import com.example.ocrodds.imgp.preprocessImage
 import com.example.ocrodds.imgp.rotateBitmap
-import com.example.ocrodds.imgp.toBlackAndWhite
 import com.example.ocrodds.model.Odds
 import com.example.ocrodds.model.OddsType
 import com.google.mlkit.vision.common.InputImage
@@ -212,7 +211,7 @@ class OcrOddsViewModel(
             } }
     }
 
-    private fun splitTextIntoTwoColumns(visionText: Text): List<List<String>> {
+    /*private fun splitTextIntoTwoColumns(visionText: Text): List<List<String>> {
         // Get all text blocks
         val blocks = visionText.textBlocks
 
@@ -232,6 +231,81 @@ class OcrOddsViewModel(
                 rightColumn.add(block)
             }
         }
+
+        return listOf(
+            sortTextBlock(leftColumn),
+            sortTextBlock(rightColumn)
+        )
+    }*/
+
+    private fun splitTextIntoTwoColumns(visionText: Text): List<List<String>> {
+        val blocks = visionText.textBlocks
+        if (blocks.isEmpty()) return listOf(emptyList(), emptyList())
+
+        // 1. Sort all blocks by their horizontal center (X)
+        val sortedByX = blocks.sortedBy { it.boundingBox?.centerX() ?: 0 }
+
+        val columnGroups = mutableListOf<MutableList<Text.TextBlock>>()
+        val columnThreshold = 220 // Adjust if needed based on your UI spacing
+
+        // 2. Group blocks into separate vertical columns based on X-axis proximity
+        for (block in sortedByX) {
+            val centerX = block.boundingBox?.centerX() ?: continue
+            var placed = false
+
+            for (group in columnGroups) {
+                val avgX = group.map { it.boundingBox?.centerX() ?: 0 }.average()
+                if (abs(centerX - avgX) < columnThreshold) {
+                    group.add(block)
+                    placed = true
+                    break
+                }
+            }
+
+            if (!placed) {
+                columnGroups.add(mutableListOf(block))
+            }
+        }
+
+        // 3. Sort the detected column groups from left to right by their average X
+        val sortedGroups = columnGroups.sortedBy { group ->
+            group.map { it.boundingBox?.centerX() ?: 0 }.average()
+        }
+
+        // Debug log for columnGroups
+        sortedGroups.forEachIndexed { index, group ->
+            val avgX = group.map { it.boundingBox?.centerX() ?: 0 }.average()
+            val itemsSummary = group.joinToString(" | ") { block ->
+                val rect = block.boundingBox
+                "${block.text} (${rect?.left}, ${rect?.top} - ${rect?.right}, ${rect?.bottom})"
+            }
+            Log.d("visiontext_b", "Group[$index] avgX=${"%.1f".format(avgX)} count=${group.size}: $itemsSummary")
+        }
+
+        val leftColumn = mutableListOf<Text.TextBlock>()
+        val rightColumn = mutableListOf<Text.TextBlock>()
+
+        // 4. Distribute: 1st & 2nd groups go to leftColumn, the rest go to rightColumn
+        for ((index, group) in sortedGroups.withIndex()) {
+            if (index < 2) {
+                leftColumn.addAll(group)
+            } else {
+                rightColumn.addAll(group)
+            }
+        }
+
+        // Debug log for leftColumn and rightColumn
+        val leftSummary = leftColumn.joinToString(" | ") { block ->
+            val rect = block.boundingBox
+            "${block.text} (${rect?.left}, ${rect?.top} - ${rect?.right}, ${rect?.bottom})"
+        }
+        val rightSummary = rightColumn.joinToString(" | ") { block ->
+            val rect = block.boundingBox
+            "${block.text} (${rect?.left}, ${rect?.top} - ${rect?.right}, ${rect?.bottom})"
+        }
+
+        Log.d("visiontext_b", "leftColumn count=${leftColumn.size}: $leftSummary")
+        Log.d("visiontext_b", "rightColumn count=${rightColumn.size}: $rightSummary")
 
         return listOf(
             sortTextBlock(leftColumn),
@@ -492,7 +566,7 @@ class OcrOddsViewModel(
 
     private fun updateNewAffectedRows(newAffectedRows: List<List<String>>, oddsType: OddsType = uiState.value.oddsType) {
         _uiState.update { state ->
-            val currentLists = state.newAffectedRows ?: listOf(emptyList(), emptyList())
+            val currentLists = state.newAffectedRows
             val updatedLists = currentLists.toMutableList().apply {
                 when(oddsType) {
                     OddsType.WINPLACE -> this[0] = newAffectedRows
@@ -713,7 +787,7 @@ class OcrOddsViewModel(
                         OddsType.WINPLACE -> bitmap
                             .preprocessImage()
                             .maskBitmapExceptRect(maskRegion)
-                            .eraseCircle(350, 80, 120, true)
+                            //.eraseCircle(350, 80, 120, true)
                             //.sharpen()
                         OddsType.QUINELLA -> bitmap
                             .preprocessImage()

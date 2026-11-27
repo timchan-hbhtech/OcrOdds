@@ -10,11 +10,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.ocrodds"
+        applicationId = "com.example.ocrodds.v20261125"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "1.0.20251217"
+        versionName = "1.0.20261125"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

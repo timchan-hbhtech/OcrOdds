@@ -527,6 +527,7 @@ fun OddsTable(
                             }
                         )
                     }
+                    val isExpanded = (i == buttonBarVisibleIndex)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -539,7 +540,7 @@ fun OddsTable(
                                 .clickable {
                                     onShowButtonBar(i)
                                 }
-                                .background(Color(0xFF020E48))
+                                .background(if (isExpanded) Color(0xFF1A237E) else Color(0xFF020E48))
                                 .drawBehind {
                                     val strokeWidth = 1.dp.toPx()
                                     val width = size.width

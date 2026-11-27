@@ -90,13 +90,12 @@ object Utils {
         // Filter table2 for valid rows
         val toInsert = cleaned2.filter { row ->
             row.size >= 2 &&
-                    row[0].isNotBlank() &&
-                    row[1].isNotBlank() &&
+                    (row[0].isNotBlank() || row[1].isNotBlank()) &&
                     row.subList(0, 2) !in existingKeys
         }
 
         for (row in toInsert) {
-            val index = result.indexOfFirst { it[0] == row[0] }
+            val index = result.indexOfFirst { it.isNotEmpty() && it[0].isNotEmpty() && it[0] == row[0] }
             if (index != -1) {
                 // Case 1: match first column → insert right after
                 result.add(index + 1, row)

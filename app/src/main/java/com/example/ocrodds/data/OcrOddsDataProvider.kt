@@ -6,7 +6,7 @@ object OcrOddsDataProvider {
 
     fun getSites(): List<String> {
         return listOf(
-            "BUSAN", "SEOUL", "JEJU"
+            "BUSAN", "SEOUL", "YEONG"
         )
     }
 

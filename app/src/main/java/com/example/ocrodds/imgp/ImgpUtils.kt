@@ -32,7 +32,7 @@ import androidx.core.graphics.set
 import java.nio.IntBuffer
 
 
-fun Bitmap.preprocessImage(): Bitmap {
+/*fun Bitmap.preprocessImage(): Bitmap {
     // Convert to grayscale
     val grayBitmap = createBitmap(this.width, this.height)
     val canvas = Canvas(grayBitmap)
@@ -54,6 +54,32 @@ fun Bitmap.preprocessImage(): Bitmap {
     canvas.drawBitmap(grayBitmap, 0f, 0f, paint)
 
     return grayBitmap
+}*/
+
+fun Bitmap.preprocessImage(): Bitmap {
+    val processedBitmap = createBitmap(this.width, this.height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(processedBitmap)
+    val paint = Paint()
+
+    // 結合「去色」與「溫和的對比度調整」在同一張 ColorMatrix 裡
+    val colorMatrix = ColorMatrix().apply {
+        // 1. 轉灰階
+        setSaturation(0f)
+    }
+
+    // 如果想同時調亮對比，可以微調矩陣，或者使用較溫和的比例 (例如 scale = 1.2, offset = -20)
+    val contrastMatrix = ColorMatrix(floatArrayOf(
+        1.2f, 0f, 0f, 0f, -20f,
+        0f, 1.2f, 0f, 0f, -20f,
+        0f, 0f, 1.2f, 0f, -20f,
+        0f, 0f, 0f, 1f, 0f
+    ))
+    colorMatrix.postConcat(contrastMatrix) // 將兩個矩陣串接起來
+
+    paint.colorFilter = ColorMatrixColorFilter(colorMatrix)
+    canvas.drawBitmap(this, 0f, 0f, paint)
+
+    return processedBitmap
 }
 
 fun Bitmap.sharpen(): Bitmap {
