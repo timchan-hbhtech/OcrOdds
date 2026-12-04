@@ -334,7 +334,48 @@ fun Bitmap.toBlackAndWhite(threshold: Int = 50): Bitmap {
 
 
 
+/**
+ * Splits the bitmap down the middle and recombines the two halves into a new
+ * bitmap with a vertical black bar inserted between them.
+ *
+ * The output bitmap is wider than the original by [barWidth] pixels:
+ * [left half][black bar][right half].
+ *
+ * @param barWidth Width of the black vertical bar in pixels.
+ * @param barColor Color of the vertical bar (defaults to black).
+ * @return A new bitmap containing both halves separated by the black bar.
+ */
+fun Bitmap.splitImageByBlackBar(
+    barWidth: Int = 20,
+    barColor: Int = Color.BLACK
+): Bitmap {
+    require(!this.isRecycled) { "Input bitmap is recycled" }
+    require(this.width > 1 && this.height > 0) { "Invalid bitmap dimensions" }
+    require(barWidth >= 0) { "barWidth must be non-negative" }
+
+    val halfWidth = this.width / 2
+    val leftHalf = Bitmap.createBitmap(this, 0, 0, halfWidth, this.height)
+    val rightHalf = Bitmap.createBitmap(this, halfWidth, 0, this.width - halfWidth, this.height)
+
+    val outputBitmap = createBitmap(
+        this.width + barWidth,
+        this.height,
+        Bitmap.Config.ARGB_8888
+    )
+    val canvas = Canvas(outputBitmap)
+    canvas.drawColor(barColor)
+
+    canvas.drawBitmap(leftHalf, 0f, 0f, null)
+    canvas.drawBitmap(rightHalf, (halfWidth + barWidth).toFloat(), 0f, null)
+
+    leftHalf.recycle()
+    rightHalf.recycle()
+
+    return outputBitmap
+}
+
 fun File.correctImageOrientation(): Bitmap {
+
     // Decode the bitmap
     val bitmap = BitmapFactory.decodeFile(this.absolutePath)
 

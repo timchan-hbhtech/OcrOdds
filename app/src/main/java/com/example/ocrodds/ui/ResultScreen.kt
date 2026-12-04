@@ -56,10 +56,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -69,6 +71,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +84,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ocrodds.BuildConfig
+import com.example.ocrodds.R
 import com.example.ocrodds.Utils
 import com.example.ocrodds.Utils.findColumnDuplicates
 import com.example.ocrodds.Utils.findDecreasingIndices
@@ -90,6 +94,53 @@ import com.example.ocrodds.ui.theme.OcrOddsTheme
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+
+/**
+ * Color schema used by the ResultScreen. The schema is selected based on the
+ * currently selected site (SEOUL -> blue, BUSAN -> red, YEONG -> purple).
+ * Error, caution and background colors are intentionally NOT part of the schema.
+ */
+data class ResultColorSchema(
+    val primary: Color,
+    val rowIndexBackground: Color,
+    val menuExpanded: Color,
+    val menuCollapsed: Color,
+    val tabBackground: Color
+)
+
+val LocalResultColorSchema = staticCompositionLocalOf<ResultColorSchema> {
+    error("No ResultColorSchema provided")
+}
+
+@Composable
+fun rememberResultColorSchema(site: String): ResultColorSchema {
+    return when (site.uppercase()) {
+        "BUSAN" -> ResultColorSchema(
+            primary = colorResource(R.color.busan_primary),
+            rowIndexBackground = colorResource(R.color.busan_row_index_background),
+            menuExpanded = colorResource(R.color.busan_menu_expanded),
+            menuCollapsed = colorResource(R.color.busan_menu_collapsed),
+            tabBackground = colorResource(R.color.busan_tab_background)
+        )
+
+        "YEONG" -> ResultColorSchema(
+            primary = colorResource(R.color.yeong_primary),
+            rowIndexBackground = colorResource(R.color.yeong_row_index_background),
+            menuExpanded = colorResource(R.color.yeong_menu_expanded),
+            menuCollapsed = colorResource(R.color.yeong_menu_collapsed),
+            tabBackground = colorResource(R.color.yeong_tab_background)
+        )
+
+        // SEOUL (default)
+        else -> ResultColorSchema(
+            primary = colorResource(R.color.seoul_primary),
+            rowIndexBackground = colorResource(R.color.seoul_row_index_background),
+            menuExpanded = colorResource(R.color.seoul_menu_expanded),
+            menuCollapsed = colorResource(R.color.seoul_menu_collapsed),
+            tabBackground = colorResource(R.color.seoul_tab_background)
+        )
+    }
+}
 
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
@@ -121,6 +172,9 @@ fun ResultScreen(
 
     val focusManager = LocalFocusManager.current
 
+    val colorSchema = rememberResultColorSchema(uiState.odds.sitecode)
+
+    CompositionLocalProvider(LocalResultColorSchema provides colorSchema) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -340,9 +394,10 @@ fun ResultScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(4.dp),
-            color = Color.Gray
+            color = colorResource(R.color.result_gray)
         )
 
+    }
     }
 }
 
@@ -371,7 +426,7 @@ fun OptionMenu(
             label = {
                 Text(
                     text = name,
-                    color = Color(0xFF253172),
+                    color = LocalResultColorSchema.current.primary,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -421,11 +476,13 @@ fun OddsTable(
 
     val header = listOf("") + tableHeader + listOf("")
 
+    val colorSchema = LocalResultColorSchema.current
+
     Column(modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF253172)),
+                .background(colorSchema.primary),
         ) {
             header.forEachIndexed { i, cell ->
                 Text(
@@ -436,7 +493,7 @@ fun OddsTable(
                     textAlign = TextAlign.Left,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = colorResource(R.color.white)
                 )
             }
         }
@@ -454,7 +511,7 @@ fun OddsTable(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(45.dp)
-                                    .background(Color(0xFFB5C3FD))
+                                    .background(colorSchema.rowIndexBackground)
                                     .drawBehind {
                                         val strokeWidth = 1.dp.toPx()
                                         val width = size.width
@@ -540,7 +597,10 @@ fun OddsTable(
                                 .clickable {
                                     onShowButtonBar(i)
                                 }
-                                .background(if (isExpanded) Color(0xFF1A237E) else Color(0xFF020E48))
+                                .background(
+                                    if (isExpanded) colorSchema.menuExpanded
+                                    else colorSchema.menuCollapsed
+                                )
                                 .drawBehind {
                                     val strokeWidth = 1.dp.toPx()
                                     val width = size.width
@@ -559,7 +619,7 @@ fun OddsTable(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Menu,
-                                tint = Color.Gray,
+                                tint = colorResource(R.color.result_gray),
                                 contentDescription = "Favorite icon"
                             )
                         }
@@ -590,9 +650,10 @@ fun OddsTable(
                         OddsType.WINPLACE -> trackTake.toDouble() in 19.0..21.0
                         OddsType.QUINELLA -> trackTake.toDouble() in 26.0..28.0
                     }
-                    if (isTrackTakeInValidRange) Color.Black else Color(0xFFFC1D3C)
+                    if (isTrackTakeInValidRange) Color.Black
+                    else colorResource(R.color.result_error)
                 } else {
-                    Color(0xFFFC1D3C)
+                    colorResource(R.color.result_error)
                 }
 
                 Text(
@@ -665,9 +726,9 @@ fun IconTextButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = Color(0xFF253172),
-    contentColor: Color = Color.White,
-    iconTint: Color = Color.Gray,
+    containerColor: Color = LocalResultColorSchema.current.primary,
+    contentColor: Color = colorResource(R.color.white),
+    iconTint: Color = colorResource(R.color.result_gray),
     enabled: Boolean = true
 ) {
     Button(
@@ -705,6 +766,11 @@ fun OddsTableTextField(
     isInvalid: Boolean,
     isCaution: Boolean
 ) {
+    val white = colorResource(R.color.white)
+    val error = colorResource(R.color.result_error)
+    val tabBackground = LocalResultColorSchema.current.tabBackground
+    val caution = colorResource(R.color.result_caution)
+
     TextField(
         value = cell,
         readOnly = isReadOnly,
@@ -712,20 +778,20 @@ fun OddsTableTextField(
             onValueChange(it)
         },
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
+            focusedContainerColor = white,
             unfocusedContainerColor = if (isTab) {
                 if (isInvalid) {
-                    Color(0xFFFC1D3C)
+                    error
                 } else {
-                    Color(0xFFEBEFFF)
+                    tabBackground
                 }
             } else {
                 if (isInvalid) {
-                    Color(0xFFFC1D3C)
+                    error
                 } else if (isCaution) {
-                    Color(0xFFF8F81F)
+                    caution
                 } else {
-                    Color.White
+                    white
                 }
             }
         ),
@@ -743,9 +809,11 @@ fun OddsTableRowActionBar(
     onDeleteOdds: (Int) -> Unit = { _ -> },
     onInsertOdds: (Int) -> Unit = { _ -> }
 ) {
+    val gray = colorResource(R.color.result_gray)
+
     Row(
         modifier = modifier
-            .background(Color(0xFF020E48))
+            .background(LocalResultColorSchema.current.menuCollapsed)
             .fillMaxWidth()
             .height(35.dp)
             .padding(end = 30.dp),
@@ -756,8 +824,8 @@ fun OddsTableRowActionBar(
             modifier = modifier,
             enabled = true,
             colors = IconButtonDefaults.iconButtonColors(
-                contentColor = Color.Gray,
-                disabledContentColor = Color.Gray
+                contentColor = gray,
+                disabledContentColor = gray
             )
         ) {
             Icon(
@@ -771,8 +839,8 @@ fun OddsTableRowActionBar(
             modifier = Modifier,
             enabled = true,
             colors = IconButtonDefaults.iconButtonColors(
-                contentColor = Color.Gray,
-                disabledContentColor = Color.Gray
+                contentColor = gray,
+                disabledContentColor = gray
             )
         ) {
             Row(
@@ -796,8 +864,8 @@ fun OddsTableRowActionBar(
             modifier = modifier,
             enabled = true,
             colors = IconButtonDefaults.iconButtonColors(
-                contentColor = Color.Gray,
-                disabledContentColor = Color.Gray
+                contentColor = gray,
+                disabledContentColor = gray
             )
         ) {
             Row(
@@ -829,7 +897,7 @@ fun ResultScreenActionButtonBar(
     ) {
         Button(
             onClick = { onSend() },
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF253172))
+            colors = ButtonDefaults.buttonColors(containerColor = LocalResultColorSchema.current.primary)
         ) {
             Text("Send")
         }
@@ -896,17 +964,21 @@ fun ResultScreenPreview() {
 @Composable
 fun ResultTablePreview() {
     OcrOddsTheme {
-        Column(
-            modifier = Modifier.fillMaxSize()
+        CompositionLocalProvider(
+            LocalResultColorSchema provides rememberResultColorSchema("SEOUL")
         ) {
-            OddsTable(
-                tableHeader = OcrOddsDataProvider.getOddsTableHeader(),
-                uiState = OcrOddsUiState(
-                    odds = OcrOddsDataProvider.defaultOdds(),
-                    oddsType = OddsType.WINPLACE,
-                    oddsTableButtonBarVisibleIndex = 2
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                OddsTable(
+                    tableHeader = OcrOddsDataProvider.getOddsTableHeader(),
+                    uiState = OcrOddsUiState(
+                        odds = OcrOddsDataProvider.defaultOdds(),
+                        oddsType = OddsType.WINPLACE,
+                        oddsTableButtonBarVisibleIndex = 2
+                    )
                 )
-            )
+            }
         }
 
     }
@@ -916,17 +988,21 @@ fun ResultTablePreview() {
 @Composable
 fun QOddsTablePreview() {
     OcrOddsTheme {
-        Column(
-            modifier = Modifier.fillMaxSize()
+        CompositionLocalProvider(
+            LocalResultColorSchema provides rememberResultColorSchema("SEOUL")
         ) {
-            OddsTable(
-                tableHeader = OcrOddsDataProvider.getQOddsTableHeader(),
-                uiState = OcrOddsUiState(
-                    odds = OcrOddsDataProvider.defaultQOdds(),
-                    oddsType = OddsType.QUINELLA,
-                    oddsTableButtonBarVisibleIndex = 5
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                OddsTable(
+                    tableHeader = OcrOddsDataProvider.getQOddsTableHeader(),
+                    uiState = OcrOddsUiState(
+                        odds = OcrOddsDataProvider.defaultQOdds(),
+                        oddsType = OddsType.QUINELLA,
+                        oddsTableButtonBarVisibleIndex = 5
+                    )
                 )
-            )
+            }
         }
 
     }

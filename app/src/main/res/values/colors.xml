@@ -7,4 +7,30 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- ResultScreen colors (fixed across all schemas) -->
+    <color name="result_error">#FFFC1D3C</color>
+    <color name="result_caution">#FFF8F81F</color>
+    <color name="result_gray">#FF888888</color>
+
+    <!-- Seoul color schema (blue) -->
+    <color name="seoul_primary">#FF253172</color>
+    <color name="seoul_row_index_background">#FFB5C3FD</color>
+    <color name="seoul_menu_expanded">#FF1A237E</color>
+    <color name="seoul_menu_collapsed">#FF020E48</color>
+    <color name="seoul_tab_background">#FFEBEFFF</color>
+
+    <!-- Busan color schema (red) -->
+    <color name="busan_primary">#FF8B1A1A</color>
+    <color name="busan_row_index_background">#FFFDB5B5</color>
+    <color name="busan_menu_expanded">#FFB71C1C</color>
+    <color name="busan_menu_collapsed">#FF4A0E0E</color>
+    <color name="busan_tab_background">#FFFFEBEB</color>
+
+    <!-- Yeong color schema (purple) -->
+    <color name="yeong_primary">#FF4A148C</color>
+    <color name="yeong_row_index_background">#FFD1B5FD</color>
+    <color name="yeong_menu_expanded">#FF6A1B9A</color>
+    <color name="yeong_menu_collapsed">#FF2A0845</color>
+    <color name="yeong_tab_background">#FFF3EBFF</color>
 </resources>

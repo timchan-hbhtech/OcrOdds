@@ -26,6 +26,7 @@ import com.example.ocrodds.imgp.eraseCircle
 import com.example.ocrodds.imgp.maskBitmapExceptRect
 import com.example.ocrodds.imgp.preprocessImage
 import com.example.ocrodds.imgp.rotateBitmap
+import com.example.ocrodds.imgp.splitImageByBlackBar
 import com.example.ocrodds.model.Odds
 import com.example.ocrodds.model.OddsType
 import com.google.mlkit.vision.common.InputImage
@@ -787,6 +788,7 @@ class OcrOddsViewModel(
                         OddsType.WINPLACE -> bitmap
                             .preprocessImage()
                             .maskBitmapExceptRect(maskRegion)
+                            .splitImageByBlackBar(barWidth = 200)
                             //.eraseCircle(350, 80, 120, true)
                             //.sharpen()
                         OddsType.QUINELLA -> bitmap

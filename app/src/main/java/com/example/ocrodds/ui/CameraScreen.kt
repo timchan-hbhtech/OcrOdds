@@ -26,7 +26,6 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
-import androidx.camera.core.ZoomState
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -72,6 +71,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -90,6 +90,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ocrodds.imgp.preprocessImage
 import com.example.ocrodds.model.OddsType
+import com.example.ocrodds.ui.theme.OcrOddsTheme
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
@@ -360,7 +361,7 @@ fun CameraScreen(
                                 color = Color.Red,
                                 topLeft = Offset(scaledRect.left, scaledRect.top),
                                 size = Size(scaledRect.width, scaledRect.height),
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f)
+                                style = Stroke(width = 4f)
                             )
                         }
                     }
@@ -391,7 +392,7 @@ fun CameraScreen(
                             topLeft = Offset(0f, 0f),
                             size = Size(canvasWidth, canvasHeight),
                             // BlurEffect requires API 31+; use a fallback for older APIs
-                            style = androidx.compose.ui.graphics.drawscope.Fill,
+                            style = Fill,
                             // For API 31+: apply BlurEffect
                             // renderEffect = BlurEffect(25f, 25f, TileMode.Clamp)
                         )
@@ -417,6 +418,15 @@ fun CameraScreen(
                     )
                     when(uiState.oddsType) {
                         OddsType.WINPLACE -> {
+                            // Draw a vertical line in the middle of the non-blur rectangle
+                            val centerX = rectLeft + rectSize.width / 2f
+                            drawLine(
+                                color = Color.White,
+                                start = Offset(centerX, rectTop),
+                                end = Offset(centerX, rectTop + rectSize.height),
+                                strokeWidth = 4.dp.toPx()
+                            )
+
                             val textX = rectLeft + (rectSize.width - textLayoutResult.size.width) / 2
                             val textY = rectTop - textLayoutResult.size.height - 16f // padding from top
 
@@ -425,6 +435,7 @@ fun CameraScreen(
                                 topLeft = Offset(textX, textY)
                             )
                         }
+
                         OddsType.QUINELLA -> {
                             // Position: right edge, vertically centered
                             val textX = rectLeft + rectSize.width
@@ -453,52 +464,22 @@ fun CameraScreen(
             }
 
 
-            Column(
+            val zoomState = viewModel.camera.value?.cameraInfo?.zoomState?.value
+            CameraBottomControls(
                 modifier = Modifier.fillMaxSize().weight(6f),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(OddsType.entries) { oddsType ->
-                        FilterChip(
-                            selected = uiState.oddsType == oddsType,
-                            onClick = { viewModel.updateOddsType(oddsType) },
-                            label = { Text(oddsType.name) },
-                            leadingIcon = if (uiState.oddsType == oddsType) {
-                                { Icon(Icons.Filled.Done, contentDescription = null) }
-                            } else null
-                        )
-                    }
-                }
-
-                viewModel.camera.value?.let { camera ->
-                    camera.cameraInfo.zoomState.value?.let {
-                        val sliderPosition = uiState.zoomSliderPos
-                        camera.cameraControl.setZoomRatio(sliderPosition)
-                        CameraWithZoomSlider(
-                            modifier = Modifier.fillMaxWidth(),
-                            zoomState = it,
-                            sliderPosition = sliderPosition,
-                            onSliderPositionChange = { newSliderPosition ->
-                                onCameraZoom(newSliderPosition)
-                            }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth().weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    CameraCaptureButton(
-                        enabled = !isProcessing
-                    ) {
-                        onTakePicture(imageCapture, context)
-                    }
-                }
-            }
+                oddsType = uiState.oddsType,
+                onOddsTypeChange = { viewModel.updateOddsType(it) },
+                showZoomSlider = zoomState != null,
+                minZoom = zoomState?.minZoomRatio ?: 1f,
+                maxZoom = zoomState?.maxZoomRatio ?: 1f,
+                sliderPosition = uiState.zoomSliderPos,
+                onSliderPositionChange = { newSliderPosition ->
+                    viewModel.camera.value?.cameraControl?.setZoomRatio(newSliderPosition)
+                    onCameraZoom(newSliderPosition)
+                },
+                isProcessing = isProcessing,
+                onCapture = { onTakePicture(imageCapture, context) }
+            )
 
 
         }
@@ -509,6 +490,67 @@ fun CameraScreen(
                 .fillMaxSize()
                 .wrapContentSize()
         )
+    }
+}
+
+/**
+ * Camera-independent bottom controls (odds-type chips, zoom slider and capture
+ * button). Extracted so it can be reused by [CameraScreen] and rendered in a
+ * preview without binding a real camera.
+ */
+@Composable
+fun CameraBottomControls(
+    modifier: Modifier = Modifier,
+    oddsType: OddsType,
+    onOddsTypeChange: (OddsType) -> Unit,
+    showZoomSlider: Boolean,
+    minZoom: Float,
+    maxZoom: Float,
+    sliderPosition: Float,
+    onSliderPositionChange: (Float) -> Unit,
+    isProcessing: Boolean,
+    onCapture: () -> Unit
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(OddsType.entries) { eachOddsType ->
+                FilterChip(
+                    selected = oddsType == eachOddsType,
+                    onClick = { onOddsTypeChange(eachOddsType) },
+                    label = { Text(eachOddsType.name) },
+                    leadingIcon = if (oddsType == eachOddsType) {
+                        { Icon(Icons.Filled.Done, contentDescription = null) }
+                    } else null
+                )
+            }
+        }
+
+        if (showZoomSlider) {
+            CameraWithZoomSlider(
+                modifier = Modifier.fillMaxWidth(),
+                minZoom = minZoom,
+                maxZoom = maxZoom,
+                sliderPosition = sliderPosition,
+                onSliderPositionChange = onSliderPositionChange
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth().weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            CameraCaptureButton(
+                enabled = !isProcessing
+            ) {
+                onCapture()
+            }
+        }
     }
 }
 
@@ -524,11 +566,11 @@ private fun scaleRect(rect: Rect, scaleX: Float, scaleY: Float): Rect {
 @Composable
 fun CameraWithZoomSlider(
     modifier: Modifier,
-    zoomState: ZoomState,
+    minZoom: Float,
+    maxZoom: Float,
     sliderPosition: Float,
     onSliderPositionChange: (Float) -> Unit
 ) {
-    // var sliderPosition by remember { mutableFloatStateOf(zoomState.zoomRatio) }
     Log.d("slider", sliderPosition.toString())
     Column(
         modifier = modifier,
@@ -540,7 +582,7 @@ fun CameraWithZoomSlider(
             onValueChange = {
                 onSliderPositionChange(it)
             },
-            valueRange = zoomState.minZoomRatio..zoomState.maxZoomRatio,
+            valueRange = minZoom..maxZoom,
             modifier = Modifier.padding(16.dp)
         )
     }
@@ -604,10 +646,44 @@ fun CameraCaptureButton(
     }
 }
 
-/*@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+/**
+ * Preview of the camera bottom controls. The full [CameraScreen] cannot be
+ * previewed because it binds a real camera via ProcessCameraProvider and requires
+ * a ComponentActivity context, so we render the reusable [CameraBottomControls]
+ * directly. Because the preview reuses the same composable as the real screen,
+ * UI changes stay in sync automatically.
+ */
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 fun CameraScreenPreview() {
     OcrOddsTheme {
-        CameraScreen()
+        var selectedOddsType by remember { mutableStateOf(OddsType.WINPLACE) }
+        var sliderPosition by remember { mutableStateOf(1.0f) }
+
+        // Mimic the real screen layout: a viewfinder area on top and the bottom
+        // controls pinned to the bottom of the screen.
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(15f)
+                    .background(Color.Black)
+            )
+
+            CameraBottomControls(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(6f),
+                oddsType = selectedOddsType,
+                onOddsTypeChange = { selectedOddsType = it },
+                showZoomSlider = true,
+                minZoom = 1f,
+                maxZoom = 10f,
+                sliderPosition = sliderPosition,
+                onSliderPositionChange = { sliderPosition = it },
+                isProcessing = false,
+                onCapture = { /* no-op in preview */ }
+            )
+        }
     }
-}*/
+}
